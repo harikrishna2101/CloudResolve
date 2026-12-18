@@ -4,7 +4,7 @@ ENVIRONMENT AND SETUP REPORT - CODE0 QA ASSESSMENT
 1. ENVIRONMENT DETAILS
 --------------------------------------------------------------------------------
 Candidate Name        : JALAKAM HARIKRISHNA
-Role Applied For      : Software Test Engineer Intern | Frigga Cloud Labs
+Role Applied For      : Software Developer Intern | Frigga Cloud Labs
 Product Under Test    : Code0 VS Code Extension (frigga.code0)
 Marketplace Link      : https://marketplace.visualstudio.com/items?itemName=frigga.code0
 
