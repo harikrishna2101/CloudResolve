@@ -221,8 +221,7 @@ const verifyToken = async (token) => {
 const auth = wrap(async (req, res, next) => {
   try {
     const headerToken = req.headers.authorization?.split(' ')[1];
-    const queryToken = typeof req.query.token === 'string' ? req.query.token : null;
-    const user = await verifyToken(headerToken || queryToken);
+    const user = await verifyToken(headerToken);
     if (!user) return fail(res, 401, 'Unauthorized');
     req.user = user;
     next();
@@ -381,11 +380,14 @@ app.post(
     await u.save();
 
     const sent = await sendMail(u.email, 'CloudResolve Password Reset', `Your password reset code is: ${token} (valid for 15 minutes).`);
+    const isDev = process.env.NODE_ENV !== 'production';
     res.json({
       message: sent
         ? 'Reset code sent to your email.'
-        : 'Reset code generated (SMTP not configured; use devResetToken below for local testing).',
-      ...(sent ? {} : { devResetToken: token })
+        : isDev
+          ? 'Reset code generated (local dev mode; use devResetToken).'
+          : 'If that email exists, a reset code has been sent.',
+      ...(!sent && isDev ? { devResetToken: token } : {})
     });
   })
 );
@@ -443,8 +445,13 @@ app.post(
 app.post(
   '/api/auth/2fa/setup',
   wrap(async (req, res) => {
+    const u = await User.findById(req.user.id).select('+twoFactorSecret +password');
+    if (u.twoFactorEnabled) {
+      if (typeof req.body?.password !== 'string' || !(await bcrypt.compare(req.body.password, u.password))) {
+        return fail(res, 401, 'Current password required to reconfigure 2FA');
+      }
+    }
     const secret = generateSecret();
-    const u = await User.findById(req.user.id).select('+twoFactorSecret');
     u.twoFactorSecret = secret;
     await u.save();
     const otpauthUrl = generateURI({ issuer: 'CloudResolve', label: u.email, secret });
@@ -470,7 +477,15 @@ app.post(
 app.post(
   '/api/auth/2fa/disable',
   wrap(async (req, res) => {
-    const u = await User.findById(req.user.id).select('+twoFactorSecret');
+    const u = await User.findById(req.user.id).select('+twoFactorSecret +password');
+    const pwOk = typeof req.body?.password === 'string' && (await bcrypt.compare(req.body.password, u.password));
+    const totpOk =
+      typeof req.body?.totpCode === 'string' &&
+      u.twoFactorSecret &&
+      verifySync({ token: req.body.totpCode.trim(), secret: u.twoFactorSecret }).valid;
+    if (!pwOk && !totpOk) {
+      return fail(res, 401, 'Current password or valid 2FA code required to disable 2FA');
+    }
     u.twoFactorEnabled = false;
     u.twoFactorSecret = null;
     await u.save();
@@ -553,10 +568,27 @@ app.patch(
   })
 );
 
+const deleteIncidentFiles = (attachments = []) => {
+  for (const att of attachments) {
+    if (!att?.filename) continue;
+    const fp = path.join(uploadsDir, path.basename(att.filename));
+    try {
+      if (fs.existsSync(fp)) fs.unlinkSync(fp);
+    } catch (err) {
+      console.error('Failed to delete file:', err.message);
+    }
+  }
+};
+
 app.get(
   '/api/uploads/:filename',
   wrap(async (req, res) => {
     const safeName = path.basename(req.params.filename);
+    const allowed = await Incident.findOne({ 'attachments.filename': safeName, ...scope(req.user) }).select('_id');
+    if (!allowed) {
+      const existsElsewhere = await Incident.exists({ 'attachments.filename': safeName });
+      return fail(res, existsElsewhere ? 403 : 404, existsElsewhere ? 'Not permitted to access this attachment' : 'File not found');
+    }
     const filePath = path.join(uploadsDir, safeName);
     if (!fs.existsSync(filePath)) return fail(res, 404, 'File not found');
     res.sendFile(filePath);
@@ -676,6 +708,8 @@ app.post(
     if (!Array.isArray(ids) || !ids.length) return fail(res, 400, 'Select at least one incident');
 
     if (action === 'delete') {
+      const docs = await Incident.find({ _id: { $in: ids } }).select('attachments');
+      for (const d of docs) deleteIncidentFiles(d.attachments);
       const r = await Incident.deleteMany({ _id: { $in: ids } });
       emitIncidentUpdate(null);
       return res.json({ ok: true, count: r.deletedCount });
@@ -697,11 +731,18 @@ app.post(
 
     if (action === 'status') {
       if (!statuses.includes(value)) return fail(res, 400, 'Invalid status');
+      const bulkNotes = typeof req.body.resolutionNotes === 'string' ? req.body.resolutionNotes.trim() : '';
       const docs = await Incident.find({ _id: { $in: ids } });
+      if (['Resolved', 'Closed'].includes(value)) {
+        const missingNotes = docs.some((d) => !d.resolutionNotes && !bulkNotes);
+        if (missingNotes) {
+          return fail(res, 400, 'Resolution notes required when bulk-resolving or closing incidents');
+        }
+      }
       for (const i of docs) {
         i.status = value;
         if (['Resolved', 'Closed'].includes(value)) {
-          if (!i.resolutionNotes) i.resolutionNotes = 'Resolved via bulk action';
+          if (bulkNotes) i.resolutionNotes = bulkNotes;
           i.resolvedAt = new Date();
         } else {
           i.resolvedAt = null;
@@ -731,8 +772,10 @@ app.post(
   upload.array('attachments', 5),
   wrap(async (req, res) => {
     const { title, description, priority = 'Medium', category = 'Other' } = req.body;
-    const safePriority = priorities.includes(priority) ? priority : 'Medium';
-    const safeCategory = categories.includes(category) ? category : 'Other';
+    if (!priorities.includes(priority)) return fail(res, 400, 'Invalid priority');
+    if (!categories.includes(category)) return fail(res, 400, 'Invalid category');
+    const safePriority = priority;
+    const safeCategory = category;
     const attachments = mapUploadedFiles(req.files, req.user.name);
     const history = [{ action: 'Incident created', author: req.user.name }];
     if (attachments.length) {
@@ -831,14 +874,22 @@ app.patch(
         }
         i.assignee = nextAssignee;
       } else if (k === 'priority') {
-        if (req.body.priority !== i.priority && priorities.includes(req.body.priority)) {
+        if (!priorities.includes(req.body.priority)) return fail(res, 400, 'Invalid priority');
+        if (req.body.priority !== i.priority) {
           changes.push(`Priority changed from ${i.priority} to ${req.body.priority}`);
           i.priority = req.body.priority;
           i.priorityRank = PRIORITY_RANK[req.body.priority];
           i.dueAt = computeDue(req.body.priority, i.createdAt);
         }
+      } else if (k === 'category') {
+        if (!categories.includes(req.body.category)) return fail(res, 400, 'Invalid category');
+        if (req.body.category !== i.category) {
+          changes.push(`Category changed from ${i.category} to ${req.body.category}`);
+          i.category = req.body.category;
+        }
       } else if (k === 'status') {
-        if (req.body.status !== i.status && statuses.includes(req.body.status)) {
+        if (!statuses.includes(req.body.status)) return fail(res, 400, 'Invalid status');
+        if (req.body.status !== i.status) {
           changes.push(`Status changed from ${i.status} to ${req.body.status}`);
           i.status = req.body.status;
           i.resolvedAt = ['Resolved', 'Closed'].includes(req.body.status) ? new Date() : null;
@@ -903,6 +954,7 @@ app.delete(
     if (req.user.role !== 'admin') return fail(res, 403, 'Admin only');
     const i = await Incident.findByIdAndDelete(req.params.id);
     if (!i) return fail(res, 404, 'Incident not found');
+    deleteIncidentFiles(i.attachments);
     emitIncidentUpdate(req.params.id);
     res.json({ ok: true });
   })

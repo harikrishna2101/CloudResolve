@@ -106,6 +106,49 @@ const formatDue = (i) => {
   return `${diffH}h left`;
 };
 
+function AttachmentCard({ att }) {
+  const [previewUrl, setPreviewUrl] = useState('');
+  const isImg = att.mimetype?.startsWith('image/');
+
+  useEffect(() => {
+    if (!isImg) return;
+    let active = true;
+    let objUrl = '';
+    api
+      .get(`/uploads/${att.filename}`, { responseType: 'blob' })
+      .then((res) => {
+        objUrl = URL.createObjectURL(res.data);
+        if (active) setPreviewUrl(objUrl);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
+  }, [att.filename, isImg]);
+
+  async function downloadFile(e) {
+    e.preventDefault();
+    const res = await api.get(`/uploads/${att.filename}`, { responseType: 'blob' });
+    const objUrl = URL.createObjectURL(res.data);
+    const a = document.createElement('a');
+    a.href = objUrl;
+    a.download = att.originalName || att.filename;
+    a.click();
+    URL.revokeObjectURL(objUrl);
+  }
+
+  return (
+    <div className="att-card">
+      {isImg && previewUrl && <img src={previewUrl} alt={att.originalName} />}
+      <a href="#download" onClick={downloadFile}>
+        {att.originalName}
+      </a>
+      <small>{Math.round((att.size || 0) / 1024)} KB</small>
+    </div>
+  );
+}
+
 function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'light');
   useEffect(() => {
@@ -884,15 +927,17 @@ function App() {
                   <button
                     className="danger"
                     disabled={busy}
-                    onClick={() =>
+                    onClick={() => {
+                      const password = prompt('Enter your current password to disable 2FA:');
+                      if (!password) return;
                       run(async () => {
-                        await api.post('/auth/2fa/disable');
+                        await api.post('/auth/2fa/disable', { password });
                         const updated = { ...user, twoFactorEnabled: false };
                         sessionStorage.setItem('user', JSON.stringify(updated));
                         setUser(updated);
                         setNotice('2FA disabled');
-                      })
-                    }
+                      });
+                    }}
                   >
                     Disable 2FA
                   </button>
@@ -1085,17 +1130,23 @@ function App() {
                   type="button"
                   className="secondary"
                   disabled={!bulkStatus || busy}
-                  onClick={() =>
+                  onClick={() => {
+                    let resolutionNotes = '';
+                    if (['Resolved', 'Closed'].includes(bulkStatus)) {
+                      resolutionNotes = prompt('Enter resolution notes / post-mortem summary:') || '';
+                      if (!resolutionNotes.trim()) return;
+                    }
                     run(async () => {
                       await api.post('/incidents/bulk', {
                         ids: selectedIds,
                         action: 'status',
-                        value: bulkStatus
+                        value: bulkStatus,
+                        resolutionNotes
                       });
                       setBulkStatus('');
                       await loadIncidents();
-                    })
-                  }
+                    });
+                  }}
                 >
                   Apply Status
                 </button>
@@ -1362,19 +1413,9 @@ function App() {
                   <h3>Attachments ({edit.attachments?.length || 0})</h3>
                   {edit.attachments?.length > 0 && (
                     <div className="attachments">
-                      {edit.attachments.map((att) => {
-                        const url = `${API_BASE}/uploads/${att.filename}?token=${encodeURIComponent(token)}`;
-                        const isImg = att.mimetype?.startsWith('image/');
-                        return (
-                          <div className="att-card" key={att._id || att.filename}>
-                            {isImg && <img src={url} alt={att.originalName} />}
-                            <a href={url} target="_blank" rel="noreferrer">
-                              {att.originalName}
-                            </a>
-                            <small>{Math.round((att.size || 0) / 1024)} KB</small>
-                          </div>
-                        );
-                      })}
+                      {edit.attachments.map((att) => (
+                        <AttachmentCard key={att._id || att.filename} att={att} />
+                      ))}
                     </div>
                   )}
 

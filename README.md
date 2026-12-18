@@ -87,6 +87,24 @@ CloudResolve/
 ---
 
 ## Screenshots & Demonstration
+
+### CloudResolve Application
+| Dashboard & KPIs | 7-Day Trend & Recent Incidents |
+|---|---|
+| ![Dashboard](screenshots/dashboard.png) | ![Analytics Trend](screenshots/analytics-trend.png) |
+
+| Incident Management | Report Incident & Templates |
+|---|---|
+| ![Incidents](screenshots/incidents.png) | ![Report Incident](screenshots/report-incident.png) |
+
+| My Assigned View | Team & Role Management |
+|---|---|
+| ![My Assigned](screenshots/my-assigned.png) | ![Team](screenshots/team.png) |
+
+| Automation Rules & Webhooks | Profile, Password & 2FA |
+|---|---|
+| ![Automation](screenshots/automation.png) | ![Profile](screenshots/profile.png) |
+
 ### Code0 (CodeZero) Extension Exploration Evidence
 | Onboarding | Workspace Connected |
 |---|---|

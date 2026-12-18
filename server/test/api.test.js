@@ -183,15 +183,33 @@ test('CloudResolve 25-Case Comprehensive Test Suite', async (t) => {
     assert.equal(fullLogin.status, 200);
     assert.ok(fullLogin.data.token);
 
-    const disable = await req('/auth/2fa/disable', {
+    const disableFail = await req('/auth/2fa/disable', {
       method: 'POST',
       headers: { Authorization: `Bearer ${fullLogin.data.token}` }
+    });
+    assert.equal(disableFail.status, 401);
+
+    const disable = await req('/auth/2fa/disable', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${fullLogin.data.token}` },
+      body: JSON.stringify({ password: 'ResetPass123!' })
     });
     assert.equal(disable.status, 200);
     assert.equal(disable.data.twoFactorEnabled, false);
   });
 
-  await t.test('TC-12: Create Critical incident sets 4-hour SLA dueAt', async () => {
+  await t.test('TC-12: Create Critical incident sets 4-hour SLA dueAt & rejects invalid priority', async () => {
+    const bad = await req('/incidents', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${emp1Token}` },
+      body: JSON.stringify({
+        title: 'Invalid Priority Test',
+        description: 'Should fail',
+        priority: 'Urgent',
+        category: 'Server'
+      })
+    });
+    assert.equal(bad.status, 400);
     const r = await req('/incidents', {
       method: 'POST',
       headers: { Authorization: `Bearer ${emp1Token}` },
@@ -229,7 +247,12 @@ test('CloudResolve 25-Case Comprehensive Test Suite', async (t) => {
     const noAuth = await req(`/uploads/${uploadedFilename}`);
     assert.equal(noAuth.status, 401);
 
-    const withAuth = await req(`/uploads/${uploadedFilename}?token=${encodeURIComponent(emp1Token)}`);
+    const queryAuth = await req(`/uploads/${uploadedFilename}?token=${encodeURIComponent(emp1Token)}`);
+    assert.equal(queryAuth.status, 401);
+
+    const withAuth = await req(`/uploads/${uploadedFilename}`, {
+      headers: { Authorization: `Bearer ${emp1Token}` }
+    });
     assert.equal(withAuth.status, 200);
     assert.ok(String(withAuth.data).includes('ERROR: connection timeout'));
   });
@@ -258,6 +281,11 @@ test('CloudResolve 25-Case Comprehensive Test Suite', async (t) => {
       headers: { Authorization: `Bearer ${emp2Token}` }
     });
     assert.equal(r.status, 404);
+
+    const attForbidden = await req(`/uploads/${uploadedFilename}`, {
+      headers: { Authorization: `Bearer ${emp2Token}` }
+    });
+    assert.equal(attForbidden.status, 403);
   });
 
   await t.test('TC-16: Employee cannot delete incident (403)', async () => {
@@ -410,11 +438,23 @@ test('CloudResolve 25-Case Comprehensive Test Suite', async (t) => {
     });
   });
 
-  await t.test('TC-25: Admin bulk status update and bulk delete clean up test incidents', async () => {
-    const bulkStatus = await req('/incidents/bulk', {
+  await t.test('TC-25: Admin bulk status update (requires notes) and bulk delete clean up test incidents', async () => {
+    const bulkNoNotes = await req('/incidents/bulk', {
       method: 'POST',
       headers: { Authorization: `Bearer ${adminToken}` },
       body: JSON.stringify({ ids: [inc2Id, inc3Id], action: 'status', value: 'Closed' })
+    });
+    assert.equal(bulkNoNotes.status, 400);
+
+    const bulkStatus = await req('/incidents/bulk', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        ids: [inc2Id, inc3Id],
+        action: 'status',
+        value: 'Closed',
+        resolutionNotes: 'Closed after automated verification.'
+      })
     });
     assert.equal(bulkStatus.status, 200);
     assert.equal(bulkStatus.data.count, 2);

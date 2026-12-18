@@ -1,0 +1,137 @@
+CLOUDRESOLVE - DETAILED PROJECT EXPLANATION, REQUIREMENTS, USERS & TECH STACK
+================================================================================
+
+1. PROJECT OVERVIEW & PURPOSE
+--------------------------------------------------------------------------------
+CloudResolve is a full-stack Cloud Incident Management web application built
+on the MERN stack (MongoDB, Express, React, Node.js) with real-time Socket.IO
+updates. It enables organizations to report, triage, assign, track, resolve,
+and audit IT and cloud infrastructure incidents in a single workspace.
+
+Instead of tracking outages across scattered emails or spreadsheets,
+CloudResolve enforces Service Level Agreements (SLAs), role-based access control
+(RBAC), mandatory post-mortem resolution notes, real-time notifications, and
+exportable analytics.
+
+
+2. NEEDS & REQUIREMENTS
+--------------------------------------------------------------------------------
+A. Functional Needs
+  - Centralized incident reporting with priority, category, templates, and
+    file/screenshot attachments.
+  - Strict role-based isolation so employees only view their own tickets,
+    engineers see owned or assigned tickets, and admins oversee all tickets.
+  - Automated SLA deadline tracking by priority and overdue alerts.
+  - Collaboration via timestamped comments and real-time notifications.
+  - Mandatory root-cause / resolution notes before closing or resolving tickets.
+  - Executive visibility via Dashboard KPIs (MTTR, SLA Compliance %, 7-day trend)
+    and CSV/PDF reporting.
+  - Automation rules (category auto-assignment, SLA breach auto-escalation, and
+    external Slack/Discord/Teams webhook & email alerts).
+
+B. Non-Functional & Security Requirements
+  - Password hashing with bcryptjs (12 salt rounds).
+  - Stateless JWT authentication (8-hour expiry) + optional TOTP 2FA.
+  - Rate limiting on auth (50 req / 15 min) and API routes (500 req / 15 min).
+  - File upload validation (allowlisted extensions only, max 5 MB/file, 5 files).
+  - Field-level audit history for compliance and accountability.
+  - Responsive UI supporting desktop, mobile, and light/dark themes.
+
+C. System Prerequisites
+  - Node.js 20+ (verified on v24.21.0) and npm 10+.
+  - MongoDB 6+ (local service or MongoDB Atlas).
+  - Modern web browser (Chrome, Edge, Firefox).
+
+
+3. WHO IS SUPPOSED TO USE CLOUDRESOLVE (USER ROLES)
+--------------------------------------------------------------------------------
+1) Employee (Reporter)
+   - Registers an account and signs in (with optional 2FA).
+   - Reports new incidents manually or using one-click templates
+     (Server Outage, Database Latency, Security Alert, Access / Network).
+   - Attaches logs or screenshots (.png, .jpg, .log, .txt, .json, .csv, .pdf).
+   - Edits their own incident while status is still "Open".
+   - Adds comments and receives real-time status/comment notifications.
+
+2) Support Engineer (Responder)
+   - Promoted from Employee by an Administrator in the Team tab.
+   - Uses the "My Assigned" view to focus on assigned incidents.
+   - Updates incident status (Open -> In Progress -> Resolved -> Closed).
+   - Documents mandatory Resolution Notes / Post-Mortem before resolving.
+   - Uploads diagnostic attachments and collaborates via comments.
+
+3) Administrator (Operations Manager)
+   - Full visibility across all incidents, team members, and analytics.
+   - Promotes/demotes users between Employee and Engineer roles.
+   - Assigns engineers manually or configures Category Auto-Assignment rules.
+   - Performs Bulk Actions (bulk assign, bulk status change, bulk delete).
+   - Configures SLA auto-escalation and Webhook / Email alert destinations.
+   - Exports filtered incident reports to CSV or PDF.
+
+
+4. HOW THE PROJECT WORKS (END-TO-END WORKFLOW)
+--------------------------------------------------------------------------------
+Step 1: Authentication & Security
+  - Users sign in via POST /api/login (verified with bcryptjs). If 2FA is
+    enabled, the server returns { requires2FA: true } and verifies a 6-digit
+    TOTP code via otplib before issuing an 8-hour JWT.
+  - Forgot/Reset password generates a 15-minute reset token via Nodemailer
+    (or returns devResetToken locally when SMTP is not configured).
+
+Step 2: Incident Creation & Auto-Assignment
+  - The React client submits JSON or multipart FormData to POST /api/incidents.
+  - Multer validates file extensions and sizes, saving files to server/uploads/.
+  - Server computes SLA dueAt from priority:
+      * Critical : 4 hours
+      * High     : 12 hours
+      * Medium   : 24 hours
+      * Low      : 72 hours
+  - Server checks Setting ("automation") for autoAssignMap[category]. If a
+    valid engineer is mapped, the incident is automatically assigned and logged
+    in history ("Auto-assigned to <Name> (rule)").
+  - If priority is Critical, an external webhook/email alert is dispatched.
+
+Step 3: Real-Time Updates & SLA Escalation
+  - Socket.IO authenticates each client connection via JWT and joins room
+    user:<userId>.
+  - Assignments, status changes, and comments persist a Notification in MongoDB
+    and emit "notification" to the recipient's room + "incident:changed" to
+    refresh open tables live.
+  - Every 60 seconds, runAutoEscalation() checks if autoEscalate is enabled;
+    any Open/In Progress incident past dueAt is escalated one priority tier
+    and logged in history.
+
+Step 4: Resolution, Audit Trail & Analytics
+  - Marking an incident Resolved or Closed requires non-empty resolutionNotes
+    (HTTP 400 if missing) and records resolvedAt.
+  - Every PATCH records field-level diffs in history (e.g., "Status changed
+    from Open to Resolved").
+  - GET /api/incidents computes server-side pagination, filtering, MTTR
+    (Mean Time to Resolve in hours), SLA Compliance %, and a 7-day trend of
+    Created vs. Resolved incidents.
+
+
+5. TECHNOLOGIES & STACK USED
+--------------------------------------------------------------------------------
+Backend (server/)
+  - Runtime & Framework : Node.js, Express 4
+  - Database & ODM      : MongoDB, Mongoose 8 (User, Incident, Notification,
+                          Setting models)
+  - Real-Time           : Socket.IO 4
+  - Security & Auth     : jsonwebtoken (JWT), bcryptjs, express-rate-limit,
+                          otplib (TOTP 2FA), qrcode, cors, dotenv
+  - Files & Alerts      : multer (disk uploads), nodemailer (SMTP email),
+                          native fetch (Slack/Discord/Teams webhooks)
+
+Frontend (client/)
+  - UI Library & Build  : React 18, Vite 5
+  - HTTP & Real-Time    : Axios (JWT request interceptor), socket.io-client
+  - Charts & Icons      : Recharts (Pie, Bar, Line charts), lucide-react
+  - Export              : jspdf, jspdf-autotable (PDF), Blob API (CSV)
+  - Styling             : Plain responsive CSS with light/dark theme variables
+
+Testing & Verification
+  - Test Runner         : Node.js built-in node:test & node:assert/strict
+  - Test Suite          : server/test/api.test.js (25 end-to-end API tests)
+  - Documentation       : README.md, TESTING.md, TEST_CASES.txt,
+                          CODE0_EXPERIENCE.md, code0-assessment/
