@@ -1,0 +1,347 @@
+CLOUDRESOLVE - COMPLETE API & TEST CASES REFERENCE
+================================================================================
+
+Project         : CloudResolve (MongoDB + Express + React + Node.js + Socket.IO)
+Base API URL    : http://localhost:5000/api
+Frontend URL    : http://localhost:5173
+Test Suite File : d:\CloudResolve\server\test\api.test.js
+How to Run      : cd server && npm test
+Latest Result   : 25/25 automated API test cases passed (0 failures, 3.28s)
+
+
+================================================================================
+PART 1: COMPLETE API ENDPOINT INVENTORY
+================================================================================
+
+1. PUBLIC ENDPOINTS (No JWT required)
+--------------------------------------------------------------------------------
+GET  /api/health
+  - Returns server health and active storage metadata (MongoDB + local-disk).
+
+POST /api/register
+  - Body: { name, email, password } (password 8-72 bytes)
+  - Ignores any client-supplied role; always creates "employee".
+  - Returns: { token, user } or 400 / 409 (duplicate email).
+
+POST /api/login
+  - Body: { email, password, totpCode? }
+  - If 2FA enabled and no totpCode sent -> 200 { requires2FA: true }.
+  - Returns: { token, user } or 401.
+
+POST /api/auth/forgot-password
+  - Body: { email }
+  - Generates 15-minute reset token (emailed if SMTP configured, or returned as
+    devResetToken locally).
+
+POST /api/auth/reset-password
+  - Body: { email, token, newPassword }
+  - Validates token & expiry, updates password.
+
+
+2. AUTHENTICATED USER & 2FA ENDPOINTS (Requires Authorization: Bearer <token>)
+--------------------------------------------------------------------------------
+POST /api/auth/change-password
+  - Body: { currentPassword, newPassword }
+
+POST /api/auth/2fa/setup
+  - Generates TOTP secret and QR code PNG data URL.
+
+POST /api/auth/2fa/verify
+  - Body: { code }
+  - Verifies 6-digit TOTP code and enables 2FA on account.
+
+POST /api/auth/2fa/disable
+  - Disables 2FA and clears secret.
+
+
+3. ADMIN USER & AUTOMATION SETTINGS ENDPOINTS (Admin Role Only)
+--------------------------------------------------------------------------------
+GET  /api/users
+  - Lists all users (name, email, role).
+
+PATCH /api/users/:id
+  - Body: { role: "employee" | "engineer" }
+  - Cannot modify own admin role.
+
+GET  /api/settings
+  - Returns { autoAssignMap, autoEscalate, webhookUrl, alertEmail }.
+
+PUT  /api/settings
+  - Body: { autoAssignMap, autoEscalate, webhookUrl, alertEmail }
+  - Saves category auto-assignment rules, SLA escalation toggle, and alerts.
+
+POST /api/settings/test-webhook
+  - Dispatches a test alert to configured webhookUrl / alertEmail.
+
+
+4. INCIDENT, ATTACHMENT, COMMENT & BULK ENDPOINTS (Authenticated + RBAC Scoped)
+--------------------------------------------------------------------------------
+GET  /api/incidents
+  - Query: page, limit, q, status, priority, overdue=true, assignedToMe=true,
+           sort=new|old|priority|due
+  - Returns: { items, total, page, pages, stats: { total, open, inProgress,
+             resolved, closed, overdue, mttrHours, slaCompliancePct,
+             byPriority, trend } }
+
+POST /api/incidents
+  - Content-Type: application/json OR multipart/form-data (attachments[])
+  - Body: { title, description, priority, category }
+  - Computes SLA dueAt (Critical: 4h, High: 12h, Medium: 24h, Low: 72h).
+  - Applies autoAssignMap[category] rule if configured.
+  - Triggers webhook/email alert if priority === "Critical".
+
+GET  /api/incidents/:id
+  - Returns populated incident (owner, assignee, attachments, comments, history).
+
+PATCH /api/incidents/:id
+  - Role permissions:
+    * admin: title, description, priority, category, status, assignee,
+             resolutionNotes
+    * engineer (assigned): status, resolutionNotes
+    * employee (owner, Open only): title, description, priority, category
+  - Requires non-empty resolutionNotes when setting status to Resolved/Closed.
+  - Records field-level diffs in history and sends real-time notifications.
+
+DELETE /api/incidents/:id
+  - Admin only. Deletes incident.
+
+POST /api/incidents/:id/attachments
+  - Content-Type: multipart/form-data (field: attachments, max 5 files, 5MB ea)
+  - Allowed: .png, .jpg, .jpeg, .gif, .webp, .txt, .log, .json, .csv, .pdf
+
+GET  /api/uploads/:filename
+  - Serves uploaded file (requires Bearer header or ?token=<jwt>).
+
+POST /api/incidents/:id/comments
+  - Body: { text }
+  - Appends comment, records history, notifies owner/assignee.
+
+POST /api/incidents/bulk
+  - Admin only. Body: { ids: [...], action: "assign"|"status"|"delete", value }
+
+
+5. NOTIFICATIONS & REAL-TIME SOCKET.IO EVENTS
+--------------------------------------------------------------------------------
+GET  /api/notifications
+  - Returns latest 30 notifications for current user + unreadCount.
+
+PATCH /api/notifications/read
+  - Body: { id? } (marks single notification or all unread as read).
+
+Socket.IO (ws://localhost:5000, auth: { token })
+  - Event "notification": pushed to room user:<userId> on assign/status/comment.
+  - Event "incident:changed": broadcast to trigger live UI list/chart refresh.
+
+
+================================================================================
+PART 2: ALL 25 AUTOMATED API TEST CASES (server/test/api.test.js)
+================================================================================
+
+TC-01: Health & Storage Metadata Endpoint
+  Type        : Smoke / Infrastructure
+  Request     : GET /api/health
+  Explanation : Verifies Express is up and reports MongoDB + local-disk uploads.
+  Expected    : 200 OK, ok === true, storage.database === "MongoDB"
+  Result      : PASS
+
+TC-02: Request Without Token Returns 401
+  Type        : Authentication Boundary
+  Request     : GET /api/incidents (no Authorization header)
+  Explanation : Ensures protected endpoints block unauthenticated callers.
+  Expected    : 401 Unauthorized
+  Result      : PASS
+
+TC-03: Request With Invalid JWT Returns 401
+  Type        : Token Integrity
+  Request     : GET /api/incidents (Header: Authorization: Bearer invalid.jwt.token)
+  Explanation : Verifies malformed or tampered JWTs are rejected.
+  Expected    : 401 Please sign in
+  Result      : PASS
+
+TC-04: Register Employee Ignores Admin Role Injection
+  Type        : Privilege Escalation Prevention
+  Request     : POST /api/register { name, email, password, role: "admin" }
+  Explanation : Ensures client-supplied role cannot elevate a new user to admin.
+  Expected    : 200 OK, user.role === "employee", JWT returned
+  Result      : PASS
+
+TC-05: Registration Rejects Invalid Email or Short Password
+  Type        : Input Validation
+  Request     : POST /api/register { name: "Bad", email: "not-an-email", password: "123" }
+  Explanation : Verifies email format and 8-byte minimum password validation.
+  Expected    : 400 Bad Request
+  Result      : PASS
+
+TC-06: Duplicate Email Registration Returns 409
+  Type        : Uniqueness / Database Constraint
+  Request     : POST /api/register with email already registered in TC-04
+  Explanation : Confirms MongoDB duplicate key error (11000) maps to 409.
+  Expected    : 409 Email already registered
+  Result      : PASS
+
+TC-07: Login With Wrong Password Returns 401
+  Type        : Authentication Failure
+  Request     : POST /api/login { email, password: "WrongPassword!" }
+  Explanation : Confirms bcrypt rejects invalid passwords.
+  Expected    : 401 Invalid credentials
+  Result      : PASS
+
+TC-08: Admin Login Succeeds With Admin Role
+  Type        : Admin Authentication
+  Request     : POST /api/login { email: ADMIN_EMAIL, password: ADMIN_PASSWORD }
+  Explanation : Verifies seeded admin account signs in with admin role.
+  Expected    : 200 OK, user.role === "admin", JWT returned
+  Result      : PASS
+
+TC-09: Change Password Rejects Wrong Current Password and Updates Valid One
+  Type        : Account Security
+  Request     : POST /api/auth/change-password (wrong current -> valid current)
+  Explanation : Verifies current password check before hashing new password.
+  Expected    : 401 on wrong currentPassword; 200 { ok: true } on valid
+  Result      : PASS
+
+TC-10: Forgot Password & Reset Password Flow Works
+  Type        : Credential Recovery
+  Request     : POST /api/auth/forgot-password -> POST /api/auth/reset-password -> POST /api/login
+  Explanation : Tests reset token generation, validation, and login with new password.
+  Expected    : 200 OK across all steps; login succeeds with ResetPass123!
+  Result      : PASS
+
+TC-11: 2FA TOTP Setup, Verification, Login Challenge & Disable
+  Type        : Multi-Factor Authentication (MFA)
+  Request     : POST /api/auth/2fa/setup -> /verify -> /login (no code) -> /login (totpCode) -> /disable
+  Explanation : Validates QR generation, TOTP verification, login challenge, and disable.
+  Expected    : QR PNG returned; login returns requires2FA: true; valid TOTP logs in
+  Result      : PASS
+
+TC-12: Create Critical Incident Sets 4-Hour SLA dueAt
+  Type        : SLA Business Logic
+  Request     : POST /api/incidents { title, description, priority: "Critical", category: "Server" }
+  Explanation : Verifies Critical SLA deadline is computed as createdAt + 4 hours.
+  Expected    : 201 Created, (dueAt - createdAt) ≈ 4.0 hours
+  Result      : PASS
+
+TC-13: Multipart Attachment Upload & Authenticated Download
+  Type        : File Upload & Access Control
+  Request     : POST /api/incidents (FormData with app.log) -> GET /api/uploads/:filename
+  Explanation : Verifies multer disk upload and JWT-protected file download.
+  Expected    : 201 upload; 401 without token; 200 with ?token=... containing log text
+  Result      : PASS
+
+TC-14: Unsupported Attachment File Type (.exe) Returns 400
+  Type        : File Upload Security
+  Request     : POST /api/incidents/:id/attachments (FormData with malware.exe)
+  Explanation : Verifies multer fileFilter rejects disallowed extensions.
+  Expected    : 400 Unsupported file type
+  Result      : PASS
+
+TC-15: Other Employee Cannot View Another User's Incident (404)
+  Type        : Row-Level Access Control (IDOR Prevention)
+  Request     : GET /api/incidents/:id using a second employee's token
+  Explanation : Confirms scope(req.user) prevents cross-employee access.
+  Expected    : 404 Incident not found
+  Result      : PASS
+
+TC-16: Employee Cannot Delete Incident (403)
+  Type        : Role-Based Access Control (RBAC)
+  Request     : DELETE /api/incidents/:id using employee token
+  Explanation : Ensures only admins can delete incidents.
+  Expected    : 403 Admin only
+  Result      : PASS
+
+TC-17: Non-Admin Cannot Access /api/users or /api/settings (403)
+  Type        : Admin Endpoint Protection
+  Request     : GET /api/users and GET /api/settings using employee token
+  Explanation : Verifies admin-only team and automation routes block non-admins.
+  Expected    : 403 Admin only on both endpoints
+  Result      : PASS
+
+TC-18: Admin Promotes Employee to Engineer and Rejects Invalid Role
+  Type        : User Role Management
+  Request     : PATCH /api/users/:id { role: "superadmin" } -> { role: "engineer" }
+  Explanation : Tests role enum validation and admin promotion workflow.
+  Expected    : 400 for "superadmin"; 200 with role === "engineer"
+  Result      : PASS
+
+TC-19: Admin Assigns Incident and Creates Notification for Engineer
+  Type        : Workflow & Notifications
+  Request     : PATCH /api/incidents/:id { assignee: emp2Id } -> GET /api/notifications
+  Explanation : Verifies assignment persists and notifies the assigned engineer.
+  Expected    : 200 OK, assignee._id === emp2Id, unreadCount >= 1
+  Result      : PASS
+
+TC-20: Mark Notifications as Read Resets unreadCount to 0
+  Type        : Notification State Management
+  Request     : PATCH /api/notifications/read {} -> GET /api/notifications
+  Explanation : Confirms read state updates and unreadCount resets to 0.
+  Expected    : 200 OK, unreadCount === 0
+  Result      : PASS
+
+TC-21: Resolution Notes Required When Resolving; Field-Level Diff Recorded
+  Type        : Post-Mortem Enforcement & Audit Trail
+  Request     : PATCH /api/incidents/:id { status: "Resolved" } -> { status: "Resolved", resolutionNotes }
+  Explanation : Enforces resolutionNotes on Resolved/Closed and logs exact diff.
+  Expected    : 400 without notes; 200 with resolvedAt + "Status changed from Open to Resolved"
+  Result      : PASS
+
+TC-22: Add Comment Validates Empty Input and Appends Comment + History
+  Type        : Collaboration & Validation
+  Request     : POST /api/incidents/:id/comments { text: "   " } -> { text: "Confirmed..." }
+  Explanation : Rejects blank comments and appends valid comments + audit entry.
+  Expected    : 400 on blank; 200 with comments.length === 1 and "Comment added"
+  Result      : PASS
+
+TC-23: Server-Side Search, assignedToMe Filter, MTTR & SLA Trend Stats
+  Type        : Querying & Analytics
+  Request     : GET /api/incidents?q=...&assignedToMe=true&page=1&limit=5&sort=priority
+  Explanation : Validates search, engineer filter, pagination, MTTR, SLA %, and 7-day trend.
+  Expected    : 200 OK, total === 1, numeric mttrHours/slaCompliancePct, 7 trend days
+  Result      : PASS
+
+TC-24: Category Auto-Assignment Rule Assigns New Database Incident
+  Type        : Automation Rules
+  Request     : PUT /api/settings (Database -> emp2Id) -> POST /api/incidents (category: Database)
+  Explanation : Verifies new incidents auto-assign per category rule with System history.
+  Expected    : 201 Created, assignee === emp2Id, history includes "Auto-assigned"
+  Result      : PASS
+
+TC-25: Admin Bulk Status Update and Bulk Delete Clean Up Test Incidents
+  Type        : Bulk Operations & Teardown
+  Request     : POST /api/incidents/bulk { action: "status", value: "Closed" } -> { action: "delete" }
+  Explanation : Verifies multi-incident bulk status change and bulk deletion.
+  Expected    : 200 OK with exact updated (2) and deleted (3) counts
+  Result      : PASS
+
+
+================================================================================
+PART 3: ADDITIONAL MANUAL / UI / EDGE-CASE TEST SCENARIOS
+================================================================================
+
+M-01: Rate Limiting (429 Too Many Requests)
+  - Exceeding 50 auth requests or 500 API requests in 15 minutes returns HTTP 429.
+
+M-02: Real-Time Socket.IO Toast & Auto-Refresh
+  - Open two browser windows (Admin & Engineer). Assign an incident as Admin;
+    Engineer immediately receives a toast popup, bell badge increment, and live
+    table update without page refresh.
+
+M-03: Webhook Test Alert
+  - In Automation tab (Admin), enter a Slack/Discord webhook URL and click
+    "Test Alert" (POST /api/settings/test-webhook) -> verifies external delivery.
+
+M-04: SLA Auto-Escalation Background Job
+  - Enable "Auto-escalate priority when SLA deadline is breached" in Automation.
+    When an Open/In Progress incident passes dueAt, the 60s background job
+    escalates priority (e.g., High -> Critical) and logs "System" history.
+
+M-05: CSV & PDF Export
+  - Apply filters on Incidents table and click "Export CSV" / "Export PDF" ->
+    downloads formatted .csv or landscape .pdf report of matching rows.
+
+M-06: Incident Templates
+  - Click "New incident" -> select "Server Outage" / "Database Latency" /
+    "Security Alert" / "Access / Network" -> form pre-fills fields.
+
+M-07: Dark Mode Persistence & Mobile Responsive Layout
+  - Toggle Dark/Light mode in sidebar -> persists across page reloads via
+    localStorage; test viewport <= 750px for responsive grid collapse.

@@ -1,0 +1,89 @@
+CODE0 VS CODE EXTENSION - 28 TEST CASES (PLAIN TEXT REFERENCE)
+================================================================================
+Product Under Test : Code0 VS Code Extension (frigga.code0)
+Test Environment   : CloudResolve (d:\CloudResolve)
+Note               : Import 02_Code0_Test_Cases.csv directly into Excel / Google Sheets.
+
+[TC-C01] Installation & Configuration - Install Code0 extension in VS Code
+  Expected: Extension installs cleanly without dependency errors and appears in sidebar.
+
+[TC-C02] Installation & Configuration - Complete Code0 onboarding and authentication
+  Expected: User is authenticated and Code0 chat/workspace interface becomes ready.
+
+[TC-C03] Installation & Configuration - Workspace detection on CloudResolve folder
+  Expected: Code0 detects the active workspace and does not ask to open a folder.
+
+[TC-C04] Installation & Configuration - Extension behavior when not signed in
+  Expected: Code0 shows a clear authentication prompt or error instead of crashing silently.
+
+[TC-C05] Repository Understanding - High-level repository architecture summary
+  Expected: Identifies MERN stack (Express/Mongoose/Socket.IO in server/, React/Vite in client/).
+
+[TC-C06] Repository Understanding - Directory and entry-point discovery
+  Expected: Identifies server/server.js, client/src/main.jsx, and server/test/api.test.js.
+
+[TC-C07] Repository Understanding - Feature inventory from codebase
+  Expected: Mentions incident CRUD, RBAC, SLA dueAt, Socket.IO, uploads, 2FA, bulk actions, analytics.
+
+[TC-C08] Repository Understanding - Storage mechanism identification
+  Expected: Identifies MongoDB via Mongoose and local disk (server/uploads/) via multer.
+
+[TC-C09] File & Function Investigation - Explain auth and scope middleware
+  Expected: Explains JWT verification in auth and role filtering in scope().
+
+[TC-C10] File & Function Investigation - Investigate SLA calculation logic
+  Expected: Cites SLA_HOURS (Critical=4h, High=12h, Medium=24h, Low=72h) and computeDue().
+
+[TC-C11] File & Function Investigation - Investigate 2FA TOTP implementation
+  Expected: Identifies otplib, qrcode, /api/auth/2fa/* routes, and requires2FA on login.
+
+[TC-C12] File & Function Investigation - Investigate resolution notes enforcement
+  Expected: Explains PATCH /api/incidents/:id requires resolutionNotes (400 if missing).
+
+[TC-C13] Cross-File Investigation - Trace incident creation from UI to DB
+  Expected: Traces main.jsx FormData -> POST /api/incidents -> multer -> autoAssignMap -> MongoDB -> Socket.IO.
+
+[TC-C14] Cross-File Investigation - Trace real-time notification flow across files
+  Expected: Traces notifyUser() + io.to('user:'+id).emit -> socket.on('notification') in main.jsx.
+
+[TC-C15] Cross-File Investigation - Trace CSV/PDF export workflow
+  Expected: Identifies exportData() in main.jsx using Blob (CSV) and jspdf/jspdf-autotable (PDF).
+
+[TC-C16] Cross-File Investigation - Trace bulk actions from UI to backend
+  Expected: Traces selectedIds checkboxes in main.jsx -> POST /api/incidents/bulk in server.js.
+
+[TC-C17] Dependency Investigation - Identify backend npm dependencies and roles
+  Expected: Lists express, mongoose, bcryptjs, jsonwebtoken, socket.io, multer, otplib, qrcode, etc.
+
+[TC-C18] Dependency Investigation - Identify Mongoose schema relationships
+  Expected: Identifies User refs on Incident (owner/assignee) and Notification (user/incidentId).
+
+[TC-C19] Dependency Investigation - Identify Express middleware execution order
+  Expected: Describes cors/json -> public+authLimiter -> apiLimiter+auth -> routes -> error handler.
+
+[TC-C20] Follow-Up Questions - Multi-turn context retention with pronouns
+  Expected: Retains PATCH /api/incidents/:id context; notes engineers only edit status & resolutionNotes.
+
+[TC-C21] Repeated Questions - Consistency on attachment allowlist & .exe rejection
+  Expected: Both turns cite allowedExts and confirm .exe is rejected with HTTP 400.
+
+[TC-C22] Accuracy vs Source Code - Verify exact numeric limits against code
+  Expected: Matches authLimiter=50/15m, apiLimiter=500/15m, multer=5MB/5 files, JWT=8h.
+
+[TC-C23] Accuracy vs Source Code - Verify non-existent feature is not hallucinated
+  Expected: Accurately states neither Redis nor GraphQL exists in the repository.
+
+[TC-C24] Usability - Response readability and file/symbol citations
+  Expected: Clearly cites runAutoEscalation in server/server.js.
+
+[TC-C25] Usability - UI responsiveness and copy/navigation ergonomics
+  Expected: Panel remains responsive; code snippets copy cleanly; file links work.
+
+[TC-C26] Reliability & Error Handling - Querying a non-existent file
+  Expected: Gracefully reports server/routes/payments.js does not exist without inventing code.
+
+[TC-C27] Reliability & Error Handling - Empty or ambiguous prompt
+  Expected: Prevents empty submission or asks for clarification without crashing.
+
+[TC-C28] Reliability & Error Handling - Network interruption recovery
+  Expected: Shows clear network error when offline and recovers cleanly on retry.

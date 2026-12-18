@@ -1,0 +1,10 @@
+Section 2 Functional Area,Test Case IDs,Total Cases,Coverage Focus
+Installation and onboarding,TC-C01; TC-C02; TC-C03; TC-C04,4,"Extension install, auth/onboarding, workspace detection, invalid/expired auth"
+Repository understanding,TC-C05; TC-C06; TC-C07; TC-C08,4,"High-level architecture, folder structure, entry points, tech stack accuracy"
+File and function investigation,TC-C09; TC-C10; TC-C11; TC-C12,4,"Single-file explanation, specific middleware/helper functions, SLA/2FA logic"
+Cross-file and module investigation,TC-C13; TC-C14; TC-C15; TC-C16,4,"Client-to-server API flow, Socket.IO events, export & bulk actions across files"
+Dependency and relationship investigation,TC-C17; TC-C18; TC-C19,3,"package.json dependencies, Mongoose model refs, Express middleware chain"
+Repeated and follow-up questions,TC-C20; TC-C21,2,"Context retention across multi-turn prompts and pronoun references"
+Response consistency and accuracy,TC-C22; TC-C23,2,"Verifying Code0 claims against actual server.js / main.jsx source code"
+Usability,TC-C24; TC-C25,2,"Response formatting, file/line citations, UI responsiveness & clarity"
+Reliability and error handling,TC-C26; TC-C27; TC-C28,3,"Non-existent file queries, huge/ambiguous prompts, network/rate-limit recovery"

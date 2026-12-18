@@ -1,0 +1,35 @@
+BUG REPORTING & RETESTING TEMPLATE - CODE0 QA ASSESSMENT
+================================================================================
+
+IMPORTANT GUIDELINES FROM ASSESSMENT:
+- Report confirmed defects in Code0 (not bugs in the CloudResolve test repo).
+- Distinguish clearly between:
+  1. Actual Defect (functional bug, hallucinated code/numbers, crash, broken auth)
+  2. Usability Improvement (formatting, unclear error message, awkward UI flow)
+  3. Feature Request (new capability not currently supported by Code0)
+- Always attach screenshot or screen recording filenames as evidence.
+
+--------------------------------------------------------------------------------
+BUG REPORT TEMPLATE (Duplicate for each confirmed issue)
+--------------------------------------------------------------------------------
+Bug ID          : BUG-01
+Title           : [Short descriptive title]
+Classification  : [Actual Defect | Usability Improvement | Feature Request]
+Severity        : [Critical | High | Medium | Low]
+Priority        : [P1 | P2 | P3 | P4]
+Environment     : Windows 11 x64 (NT 10.0.26300.0), VS Code 1.134.0,
+                  Code0 v[X.Y.Z], Repo: CloudResolve ([GitHub URL])
+Description     : [Detailed explanation of the issue and impact]
+Steps to Repro  : 1. ...
+                  2. ...
+                  3. ...
+Expected Result : [What Code0 should have done]
+Actual Result   : [What Code0 actually did]
+Evidence        : [screenshots/bug-01.png or recordings/bug-01.mp4]
+
+RETESTING & REGRESSION (Complete if environment/settings changed or re-tested)
+--------------------------------------------------------------------------------
+Retest Date     : [YYYY-MM-DD]
+Retest Steps    : Repeated Steps 1-3 above.
+Retest Result   : [Resolved | Still Reproducible]
+Regression Check: Re-ran TC-C05, TC-C09, TC-C22 to confirm no side effects.

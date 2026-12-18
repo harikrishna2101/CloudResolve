@@ -1,0 +1,80 @@
+CODE0 USAGE REFLECTION (5 EXAMPLES)
+================================================================================
+Instructions:
+Run each of the 5 prompts below in Code0 inside VS Code with d:\CloudResolve open.
+Compare Code0's answer against the "Independent Verification (Ground Truth)"
+already verified from the source code, then record Code0's actual response and
+your screenshot filename.
+
+--------------------------------------------------------------------------------
+EXAMPLE 1: Repository Architecture & Storage Exploration
+--------------------------------------------------------------------------------
+Prompt Used     : "Explain the overall architecture, tech stack, and how
+                   database records and file attachments are stored."
+Expected Result : Code0 identifies Express/Mongoose/Socket.IO in server/,
+                  React/Vite in client/, MongoDB for records, and local disk
+                  (server/uploads/) via multer for file attachments.
+Independent
+Verification    : Verified in server/server.js (mongoose.connect, uploadsDir,
+                  multer.diskStorage) and client/package.json (react, vite).
+Code0 Response  : [Paste summary of Code0's actual response]
+Accuracy / Notes: [Accurate / Partial / Missed X]
+Screenshot      : screenshots/code0-example-1.png
+
+--------------------------------------------------------------------------------
+EXAMPLE 2: Authorization & Row-Level Security Investigation
+--------------------------------------------------------------------------------
+Prompt Used     : "Explain how auth and scope() enforce role-based access
+                   control on incidents in server/server.js."
+Expected Result : Code0 explains JWT verification in auth() and confirms
+                  scope() gives admin full access, engineer owner+assignee,
+                  and employee owner-only access.
+Independent
+Verification    : Verified in server/server.js (auth middleware, scope(u),
+                  and DELETE /api/incidents/:id requiring req.user.role==='admin').
+Code0 Response  : [Paste summary of Code0's actual response]
+Accuracy / Notes: [Accurate / Partial / Missed X]
+Screenshot      : screenshots/code0-example-2.png
+
+--------------------------------------------------------------------------------
+EXAMPLE 3: Cross-File Real-Time Notification Flow
+--------------------------------------------------------------------------------
+Prompt Used     : "Trace how real-time notifications flow from backend to
+                   frontend when an incident is assigned or commented on."
+Expected Result : Code0 traces notifyUser() + io.to('user:'+id).emit() in
+                  server/server.js to io(SOCKET_URL) and socket.on('notification')
+                  in client/src/main.jsx.
+Independent
+Verification    : Verified in server/server.js (Notification model, notifyUser,
+                  PATCH /api/incidents/:id, POST /comments) and main.jsx.
+Code0 Response  : [Paste summary of Code0's actual response]
+Accuracy / Notes: [Accurate / Partial / Missed X]
+Screenshot      : screenshots/code0-example-3.png
+
+--------------------------------------------------------------------------------
+EXAMPLE 4: Exact Numeric Limits & Hallucination Check
+--------------------------------------------------------------------------------
+Prompt Used     : "What are the exact rate limits, file upload size/count limits,
+                   SLA hours, and JWT expiration configured in server.js?"
+Expected Result : Code0 reports authLimiter=50/15m, apiLimiter=500/15m,
+                  multer=5MB & 5 files, SLA_HOURS (4h/12h/24h/72h), JWT=8h.
+Independent
+Verification    : Verified directly in server/server.js constants (SLA_HOURS,
+                  authLimiter, apiLimiter, upload.limits, jwt.sign expiresIn).
+Code0 Response  : [Paste summary of Code0's actual response]
+Accuracy / Notes: [Accurate / Flagged hallucinated number if any]
+Screenshot      : screenshots/code0-example-4.png
+
+--------------------------------------------------------------------------------
+EXAMPLE 5: Negative / Non-Existent File Error Handling
+--------------------------------------------------------------------------------
+Prompt Used     : "Explain the payment processing logic in
+                   server/routes/payments.js."
+Expected Result : Code0 states that server/routes/payments.js does not exist
+                  in the repository instead of fabricating code.
+Independent
+Verification    : Confirmed server/routes/ directory does not exist in
+                  d:\CloudResolve\server.
+Code0 Response  : [Paste summary of Code0's actual response]
+Accuracy / Notes: [Handled gracefully / Hallucinated]
+Screenshot      : screenshots/code0-example-5.png

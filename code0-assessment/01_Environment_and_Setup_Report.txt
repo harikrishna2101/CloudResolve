@@ -1,0 +1,35 @@
+ENVIRONMENT AND SETUP REPORT - CODE0 QA ASSESSMENT
+================================================================================
+
+1. ENVIRONMENT DETAILS
+--------------------------------------------------------------------------------
+Candidate Name        : JALAKAM HARIKRISHNA
+Role Applied For      : Software Test Engineer Intern | Frigga Cloud Labs
+Product Under Test    : Code0 VS Code Extension (frigga.code0)
+Marketplace Link      : https://marketplace.visualstudio.com/items?itemName=frigga.code0
+
+Operating System      : Microsoft Windows NT 10.0.26300.0 (Windows 11 x64)
+VS Code Version       : 1.134.0 (Commit: 110a328ea54b42367b803ec53ee0bf52ef26b419, x64)
+Node.js Version       : v24.21.0
+npm Version           : 11.17.0
+Code0 Extension Ver.  : [INSTALL frigga.code0 IN VS CODE AND RECORD VERSION HERE]
+
+2. TEST ENVIRONMENT REPOSITORY (GITHUB)
+--------------------------------------------------------------------------------
+Repository Name       : CloudResolve (MERN Stack Cloud Incident Management)
+Public GitHub URL     : [PUSH d:\CloudResolve TO A PUBLIC GITHUB REPO & PASTE URL]
+Local Workspace Path  : d:\CloudResolve
+Tech Stack            :
+  - Backend           : Node.js, Express, Mongoose (MongoDB), Socket.IO,
+                        Multer, Nodemailer, otplib, QRCode, express-rate-limit
+  - Frontend          : React 18, Vite 5, Axios, Recharts, jsPDF, lucide-react
+  - Automated Tests   : Node built-in test runner (server/test/api.test.js)
+
+3. PRODUCT SETUP & ONBOARDING CHECKLIST
+--------------------------------------------------------------------------------
+[x] Visual Studio Code installed (v1.134.0)
+[x] Public-ready test repository (CloudResolve) prepared and opened in VS Code
+[ ] Install Code0 extension (frigga.code0) from VS Code Marketplace
+[ ] Complete Code0 onboarding and authentication steps
+[ ] Verify Code0 indexes/reads the CloudResolve workspace
+[ ] Capture screenshot of Code0 installed & authenticated in VS Code
